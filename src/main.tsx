@@ -15,6 +15,26 @@ import {
 import "@fontsource-variable/inter";
 import anxorLogo from "/anxor.png";
 import "./style.css";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from "@/components/ui/table";
+import { DateRangeField } from "./date-range";
+import { RubroField } from "./rubro-field";
 import {
   login,
   people,
@@ -74,9 +94,9 @@ function Login({
     <main className="login">
       <form onSubmit={submit} aria-label="Iniciar sesión">
         <img className="login-logo" src={anxorLogo} alt="Anxor Ingeniería" />
-        <label htmlFor="email">Correo electrónico</label>
+        <Label htmlFor="email">Correo electrónico</Label>
         <div className="input">
-          <input
+          <Input
             name="email"
             id="email"
             type="email"
@@ -85,9 +105,9 @@ function Login({
             required
           />
         </div>
-        <label htmlFor="password">Contraseña</label>
+        <Label htmlFor="password">Contraseña</Label>
         <div className="input">
-          <input
+          <Input
             name="password"
             id="password"
             type={visible ? "text" : "password"}
@@ -95,23 +115,24 @@ function Login({
             placeholder="Ingrese la contraseña"
             required
           />
-          <button
+          <Button
+            variant="ghost"
             type="button"
             className="eye"
             aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
             onClick={() => setVisible(!visible)}
           >
             {visible ? <Eye /> : <EyeOff />}
-          </button>
+          </Button>
         </div>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        <button className="primary" disabled={loading}>
+        <Button className="primary" type="submit" disabled={loading}>
           {loading ? "Ingresando…" : "Iniciar sesión"}
-        </button>
+        </Button>
       </form>
     </main>
   );
@@ -148,7 +169,8 @@ function Preview({ report }: { report: Report }) {
           </p>
         </div>
         <div className="exports">
-          <button
+          <Button
+            variant="outline"
             onClick={() =>
               download(report, "pdf").catch(() =>
                 alert("No se pudo generar el PDF."),
@@ -156,8 +178,9 @@ function Preview({ report }: { report: Report }) {
             }
           >
             <FileText /> PDF <Download />
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="outline"
             onClick={() =>
               download(report, "xlsx").catch(() =>
                 alert("No se pudo generar el Excel."),
@@ -165,7 +188,7 @@ function Preview({ report }: { report: Report }) {
             }
           >
             <FileSpreadsheet /> Excel <Download />
-          </button>
+          </Button>
         </div>
       </div>
       <dl>
@@ -182,47 +205,106 @@ function Preview({ report }: { report: Report }) {
         role="region"
         aria-label="Detalle del reporte"
       >
-        <table>
-          <thead>
-            <tr>
+        <Table className="text-[13px]">
+          <TableHeader>
+            <TableRow>
               {report.headers.map((h) => (
-                <th scope="col" key={h}>
+                <TableHead scope="col" key={h}>
                   {h}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {report.rows
               .slice(page * size, (page + 1) * size)
               .map((row, index) => (
-                <tr key={index}>
+                <TableRow key={index}>
                   {row.map((cell, i) => (
-                    <td key={i}>{display(cell)}</td>
+                    <TableCell key={i}>{display(cell)}</TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {report.rows.length > size && (
         <div className="pages">
-          <button disabled={!page} onClick={() => setPage(page - 1)}>
+          <Button
+            variant="outline"
+            disabled={!page}
+            onClick={() => setPage(page - 1)}
+          >
             Anterior
-          </button>
+          </Button>
           <span>
             {page + 1} de {Math.ceil(report.rows.length / size)}
           </span>
-          <button
+          <Button
+            variant="outline"
             disabled={(page + 1) * size >= report.rows.length}
             onClick={() => setPage(page + 1)}
           >
             Siguiente
-          </button>
+          </Button>
         </div>
       )}
     </section>
   );
+}
+
+type FilterChoice = {
+  key: "person" | "approval" | "category" | "currency";
+  label: string;
+  options: [string, string][];
+};
+
+function choices(expenses: boolean, users: Person[]): FilterChoice[] {
+  const person: FilterChoice = {
+    key: "person",
+    label: "Personal",
+    options: [["mine", "Mis registros"]],
+  };
+  if (users.length)
+    person.options.push(
+      ["all", "Todo el equipo"],
+      ...users.map((user): [string, string] => [
+        String(user.user_id),
+        user.user_name,
+      ]),
+    );
+  const approval: FilterChoice = {
+    key: "approval",
+    label: "Aprobación",
+    options: [
+      ["", "Todos los estados"],
+      [expenses ? "approved" : "true", "Aprobados"],
+      [
+        expenses ? "pending" : "false",
+        expenses ? "En solicitud" : "Sin aprobar",
+      ],
+    ],
+  };
+  if (!expenses) return [person, approval];
+  approval.options.push(["rejected", "Rechazados"]);
+  return [
+    person,
+    approval,
+    {
+      key: "category",
+      label: "Categoría",
+      options: [["", "Todas"], ...Object.entries(categories)],
+    },
+    {
+      key: "currency",
+      label: "Moneda",
+      options: [
+        ["", "Todas"],
+        ["CRC", "Colones (CRC)"],
+        ["USD", "Dólares (USD)"],
+      ],
+    },
+  ];
 }
 
 function Dashboard({
@@ -239,6 +321,7 @@ function Dashboard({
   const [error, setError] = useState("");
   const [empty, setEmpty] = useState(false);
   const expenses = filters.kind === "expenses";
+  const options = choices(expenses, users);
   useEffect(() => {
     let active = true;
     people(token)
@@ -260,25 +343,47 @@ function Dashboard({
     setEmpty(false);
     setError("");
   }
-  function field(key: keyof Filters) {
-    return {
-      id: key,
-      value: filters[key],
-      onChange: (
-        event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-      ) => change({ ...filters, [key]: event.target.value }),
-    };
+  function selectField({ key, label, options }: FilterChoice) {
+    return (
+      <div key={key}>
+        <Label htmlFor={key}>{label}</Label>
+        <Select
+          value={filters[key] || "all-options"}
+          disabled={loading}
+          onValueChange={(value) =>
+            change({ ...filters, [key]: value === "all-options" ? "" : value })
+          }
+        >
+          <SelectTrigger
+            id={key}
+            className="w-full min-w-0 px-3 text-[15px] data-[size=default]:h-[46px]"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent
+            position="popper"
+            align="start"
+            className="max-w-[calc(100vw-24px)]"
+          >
+            {options.map(([value, name]) => (
+              <SelectItem key={value} value={value || "all-options"}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    );
   }
+
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const scope = ["person", "approval", "category", "currency"]
-      .map((name) => {
-        const select = form.elements.namedItem(
-          name,
-        ) as HTMLSelectElement | null;
-        return select?.value ? select.selectedOptions[0].text : "";
-      })
+    const scope = options
+      .map(({ key, options }) =>
+        filters[key]
+          ? options.find(([value]) => value === filters[key])?.[1]
+          : "",
+      )
       .filter(Boolean)
       .join(" · ");
     setError("");
@@ -305,9 +410,9 @@ function Dashboard({
     <>
       <header>
         <Brand />
-        <button onClick={() => logout()}>
+        <Button variant="ghost" onClick={() => logout()}>
           <LogOut /> Cerrar sesión
-        </button>
+        </Button>
       </header>
       <main className="dashboard">
         <div className="bar">
@@ -316,7 +421,8 @@ function Dashboard({
         </div>
         <div className="switch">
           {(["expenses", "worked-hours"] as Kind[]).map((kind) => (
-            <button
+            <Button
+              variant="outline"
               key={kind}
               aria-pressed={filters.kind === kind}
               disabled={loading}
@@ -324,95 +430,53 @@ function Dashboard({
             >
               {kind === "expenses" ? <ReceiptText /> : <Clock3 />}
               {labels[kind]}
-            </button>
+            </Button>
           ))}
         </div>
         <form onSubmit={search}>
           <fieldset disabled={loading}>
+            <DateRangeField
+              from={filters.from}
+              to={filters.to}
+              disabled={loading}
+              onChange={(from, to) => change({ ...filters, from, to })}
+            />
+            {options.slice(0, 2).map(selectField)}
+            <RubroField
+              token={token}
+              value={filters.code}
+              disabled={loading}
+              onChange={(code) => change({ ...filters, code })}
+              onExpired={() => logout("Tu sesión expiró. Vuelve a ingresar.")}
+            />
+            {options.slice(2).map(selectField)}
             <div>
-              <label htmlFor="from">Desde</label>
-              <input type="date" {...field("from")} required max={filters.to} />
-            </div>
-            <div>
-              <label htmlFor="to">Hasta</label>
-              <input type="date" {...field("to")} required min={filters.from} />
-            </div>
-            <div>
-              <label htmlFor="person">Personal</label>
-              <select {...field("person")} name="person">
-                <option value="mine">Mis registros</option>
-                {users.length > 0 && (
-                  <option value="all">Todo el equipo</option>
-                )}
-                {users.map((user) => (
-                  <option value={user.user_id} key={user.user_id}>
-                    {user.user_name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="approval">Aprobación</label>
-              <select {...field("approval")} name="approval">
-                <option value="">Todos los estados</option>
-                <option value={expenses ? "approved" : "true"}>
-                  Aprobados
-                </option>
-                <option value={expenses ? "pending" : "false"}>
-                  {expenses ? "En solicitud" : "Sin aprobar"}
-                </option>
-                {expenses && <option value="rejected">Rechazados</option>}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="code">Rubro</label>
-              <input {...field("code")} placeholder="Código del rubro" />
-            </div>
-            {expenses && (
-              <>
-                <div>
-                  <label htmlFor="category">Categoría</label>
-                  <select {...field("category")} name="category">
-                    <option value="">Todas</option>
-                    {Object.entries(categories).map(([key, name]) => (
-                      <option key={key} value={key}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="currency">Moneda</label>
-                  <select {...field("currency")} name="currency">
-                    <option value="">Todas</option>
-                    <option value="CRC">Colones (CRC)</option>
-                    <option value="USD">Dólares (USD)</option>
-                  </select>
-                </div>
-              </>
-            )}
-            <div>
-              <label htmlFor="search">Búsqueda</label>
-              <input
+              <Label htmlFor="search">Búsqueda</Label>
+              <Input
                 type="search"
-                {...field("search")}
+                id="search"
+                value={filters.search}
+                onChange={(event) =>
+                  change({ ...filters, search: event.target.value })
+                }
                 placeholder="Texto a buscar"
               />
             </div>
           </fieldset>
           <div className="actions">
-            <button
+            <Button
+              variant="ghost"
               type="button"
               disabled={loading}
               onClick={() => change(defaults(filters.kind))}
             >
               <RotateCcw />
               Restablecer
-            </button>
-            <button className="primary" disabled={loading}>
+            </Button>
+            <Button className="primary" disabled={loading}>
               <Search />
               {loading ? "Consultando…" : "Consultar"}
-            </button>
+            </Button>
           </div>
           {error && (
             <p className="error" role="alert">

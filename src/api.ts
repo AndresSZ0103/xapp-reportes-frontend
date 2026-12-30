@@ -138,6 +138,21 @@ async function pages<T extends Person | Source>(
   return result;
 }
 
+export async function rubros(token: string): Promise<string[]> {
+  const response = await request(api + "/odoo/oc/costa-rica", {
+    headers: { Authorization: "Bearer " + token },
+  });
+  const sales = response?.ventas ?? response?.items;
+  if (!Array.isArray(sales)) throw new Error("Catálogo de rubros inválido.");
+  const names = new Set<string>();
+  for (const sale of sales) {
+    if (typeof sale?.rubro !== "string") continue;
+    const name = sale.rubro.trim();
+    if (name) names.add(name);
+  }
+  return Array.from(names).sort((a, b) => a.localeCompare(b, "es-CR"));
+}
+
 export function people(token: string) {
   return pages<Person>(
     "weekly-availability/participants",
