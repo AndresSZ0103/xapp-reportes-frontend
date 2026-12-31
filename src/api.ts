@@ -6,7 +6,7 @@ export type Filters = {
   kind: Kind;
   from: string;
   to: string;
-  person: string;
+  person: "mine" | "all" | Person[];
   approval: string;
   code: string;
   search: string;
@@ -162,7 +162,7 @@ export function people(token: string) {
   );
 }
 
-export function records(token: string, filters: Filters) {
+export async function records(token: string, filters: Filters) {
   const { kind, person, from, to, code, search, category, currency, approval } =
     filters;
   const params = new URLSearchParams({
@@ -170,7 +170,6 @@ export function records(token: string, filters: Filters) {
     status: "true",
     date_to: to,
   });
-  if (person !== "mine" && person !== "all") params.set("user_id", person);
   if (search.trim()) params.set("search", search.trim());
   if (kind === "expenses") {
     // Older purchases may have installments due in the selected period.
@@ -183,5 +182,23 @@ export function records(token: string, filters: Filters) {
     if (code.trim()) params.set("work_code", code.trim());
     if (approval) params.set("approved", approval);
   }
-  return pages<Source>(kind + "/", token, params, "id");
+  if (!Array.isArray(person))
+    return pages<Source>(kind + "/", token, params, "id");
+
+  const result: Source[] = [];
+  const ids = new Set<number>();
+  for (const { user_id } of person) {
+    params.set("user_id", String(user_id));
+    const items = await pages<Source>(kind + "/", token, params, "id");
+    for (const item of items) {
+      if (ids.has(item.id)) {
+        throw new Error(
+          "Hay registros repetidos entre las personas seleccionadas. Vuelve a consultar.",
+        );
+      }
+      ids.add(item.id);
+      result.push(item);
+    }
+  }
+  return result;
 }

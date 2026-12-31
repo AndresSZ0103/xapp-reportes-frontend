@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/table";
 import { DateRangeField } from "./date-range";
 import { RubroField } from "./rubro-field";
+import { PersonField, personLabel } from "./person-field";
 import {
   login,
   people,
@@ -254,25 +255,12 @@ function Preview({ report }: { report: Report }) {
 }
 
 type FilterChoice = {
-  key: "person" | "approval" | "category" | "currency";
+  key: "approval" | "category" | "currency";
   label: string;
   options: [string, string][];
 };
 
-function choices(expenses: boolean, users: Person[]): FilterChoice[] {
-  const person: FilterChoice = {
-    key: "person",
-    label: "Personal",
-    options: [["mine", "Mis registros"]],
-  };
-  if (users.length)
-    person.options.push(
-      ["all", "Todo el equipo"],
-      ...users.map((user): [string, string] => [
-        String(user.user_id),
-        user.user_name,
-      ]),
-    );
+function choices(expenses: boolean): FilterChoice[] {
   const approval: FilterChoice = {
     key: "approval",
     label: "Aprobación",
@@ -285,10 +273,9 @@ function choices(expenses: boolean, users: Person[]): FilterChoice[] {
       ],
     ],
   };
-  if (!expenses) return [person, approval];
+  if (!expenses) return [approval];
   approval.options.push(["rejected", "Rechazados"]);
   return [
-    person,
     approval,
     {
       key: "category",
@@ -321,7 +308,7 @@ function Dashboard({
   const [error, setError] = useState("");
   const [empty, setEmpty] = useState(false);
   const expenses = filters.kind === "expenses";
-  const options = choices(expenses, users);
+  const options = choices(expenses);
   useEffect(() => {
     let active = true;
     people(token)
@@ -378,12 +365,14 @@ function Dashboard({
 
   async function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const scope = options
-      .map(({ key, options }) =>
+    const scope = [
+      personLabel(filters.person),
+      ...options.map(({ key, options }) =>
         filters[key]
           ? options.find(([value]) => value === filters[key])?.[1]
           : "",
-      )
+      ),
+    ]
       .filter(Boolean)
       .join(" · ");
     setError("");
@@ -441,7 +430,13 @@ function Dashboard({
               disabled={loading}
               onChange={(from, to) => change({ ...filters, from, to })}
             />
-            {options.slice(0, 2).map(selectField)}
+            <PersonField
+              users={users}
+              value={filters.person}
+              disabled={loading}
+              onChange={(person) => change({ ...filters, person })}
+            />
+            {selectField(options[0])}
             <RubroField
               token={token}
               value={filters.code}
@@ -449,7 +444,7 @@ function Dashboard({
               onChange={(code) => change({ ...filters, code })}
               onExpired={() => logout("Tu sesión expiró. Vuelve a ingresar.")}
             />
-            {options.slice(2).map(selectField)}
+            {options.slice(1).map(selectField)}
             <div>
               <Label htmlFor="search">Búsqueda</Label>
               <Input
