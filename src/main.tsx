@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useSession } from "./session";
+import { Checkbox } from "@/components/ui/checkbox";
 import { createRoot } from "react-dom/client";
 import {
   Clock3,
@@ -69,7 +71,7 @@ function Login({
   onLogin,
   message,
 }: {
-  onLogin: (token: string) => void;
+  onLogin: (token: string, remember: boolean) => Promise<void>;
   message: string;
 }) {
   const [visible, setVisible] = useState(false);
@@ -81,9 +83,11 @@ function Login({
     setLoading(true);
     setError("");
     try {
-      onLogin(
-        await login(String(data.get("email")), String(data.get("password"))),
+      const token = await login(
+        String(data.get("email")),
+        String(data.get("password")),
       );
+      await onLogin(token, data.has("remember"));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "No se pudo iniciar sesión.",
@@ -125,6 +129,10 @@ function Login({
           >
             {visible ? <Eye /> : <EyeOff />}
           </Button>
+        </div>
+        <div className="remember">
+          <Checkbox id="remember" name="remember" disabled={loading} />
+          <Label htmlFor="remember">Recordar sesión en este dispositivo</Label>
         </div>
         {error && (
           <p className="error" role="alert">
@@ -297,9 +305,11 @@ function choices(expenses: boolean): FilterChoice[] {
 function Dashboard({
   token,
   logout,
+  signOut,
 }: {
   token: string;
   logout: (reason?: string) => void;
+  signOut: () => void;
 }) {
   const [filters, setFilters] = useState(defaults("expenses"));
   const [users, setUsers] = useState<Person[]>([]);
@@ -399,7 +409,7 @@ function Dashboard({
     <>
       <header>
         <Brand />
-        <Button variant="ghost" onClick={() => logout()}>
+        <Button variant="ghost" onClick={signOut}>
           <LogOut /> Cerrar sesión
         </Button>
       </header>
@@ -491,18 +501,35 @@ function Dashboard({
 }
 
 function App() {
-  const [session, setSession] = useState({ token: "", message: "" });
-  const logout = useCallback(
-    (message = "") => setSession({ token: "", message }),
-    [],
-  );
-  return session.token ? (
-    <Dashboard token={session.token} logout={logout} />
-  ) : (
-    <Login
-      message={session.message}
-      onLogin={(token) => setSession({ token, message: "" })}
-    />
+  const { session, signIn, signOut, logout, retry } = useSession();
+  if (session.status === "active") {
+    return (
+      <Dashboard token={session.token} logout={logout} signOut={signOut} />
+    );
+  }
+  if (session.status === "login") {
+    return <Login message={session.message} onLogin={signIn} />;
+  }
+  return (
+    <main className="login">
+      <div className="text-center" role="status">
+        {session.status === "closing" ? (
+          "Cerrando sesión…"
+        ) : session.status === "checking" ? (
+          "Comprobando sesión…"
+        ) : (
+          <>
+            <p>No se pudo comprobar tu sesión. Revisa tu conexión.</p>
+            <Button onClick={retry} className="mt-4">
+              Reintentar
+            </Button>
+            <Button variant="ghost" onClick={signOut} className="mt-4">
+              Cerrar sesión
+            </Button>
+          </>
+        )}
+      </div>
+    </main>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

@@ -76,6 +76,26 @@ async function request(url: string, options: RequestInit) {
   return response.json();
 }
 
+export async function sessionDeadline(token: string) {
+  const result = await request(api + "/service-company/auth/session", {
+    headers: { Authorization: "Bearer " + token },
+  });
+  const seconds = result?.expires_at;
+  if (typeof seconds !== "number" || !Number.isFinite(seconds)) {
+    throw new Error("No se pudo comprobar la vigencia de la sesión.");
+  }
+  const deadline = seconds * 1000;
+  if (deadline <= Date.now()) throw new SessionExpired();
+  return deadline;
+}
+
+export async function revokeSession(token: string) {
+  await request(api + "/service-company/logout", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token },
+  });
+}
+
 export async function login(email: string, password: string) {
   const result = await request(api + "/service-company/auth", {
     method: "POST",
